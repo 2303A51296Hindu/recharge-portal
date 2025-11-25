@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Recharge Portal - BVA Demo</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      body {
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        padding: 20px;
+        max-width: 720px;
+        margin: auto;
+      }
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+      input[type="number"] {
+        padding: 8px;
+        width: 160px;
+        font-size: 16px;
+      }
+      .ok {
+        color: #0b6623;
+      }
+      .err {
+        color: #b00020;
+      }
+      .tests {
+        margin-top: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button {
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+      .result {
+        margin-top: 12px;
+        padding: 10px;
+        border-radius: 8px;
+        background: #f3f4f6;
+      }
+      .highlight {
+        font-weight: 700;
+      }
+      .small {
+        font-size: 0.9rem;
+        color: #555;
+        margin-top: 6px;
+      }
+      .valid-indicator {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 8px;
+        vertical-align: middle;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Mobile Recharge — BVA demo</h1>
+
+    <p>
+      Assumed allowed amount:
+      <span class="highlight">10 to 100 (inclusive)</span>. Use the test buttons
+      below to try boundary values.
+    </p>
+
+    <form id="rechargeForm" onsubmit="return submitRecharge();">
+      <label for="amount">Enter recharge amount</label>
+      <input
+        id="amount"
+        name="amount"
+        type="number"
+        inputmode="numeric"
+        step="1"
+        min="10"
+        max="100"
+        placeholder="10 - 100"
+      />
+      <div id="msg" class="small"></div>
+      <div style="margin-top: 12px">
+        <button type="submit">Recharge</button>
+        <button type="button" onclick="clearInput()">Clear</button>
+      </div>
+    </form>
+
+    <div class="tests">
+      <!-- BVA test inputs: valid/invalid -->
+      <button onclick="runTest(10)">Test 10 (min)</button>
+      <button onclick="runTest(11)">Test 11 (min+1)</button>
+      <button onclick="runTest(99)">Test 99 (max-1)</button>
+      <button onclick="runTest(100)">Test 100 (max)</button>
+      <button onclick="runTest(9)">Test 9 (min-1)</button>
+      <button onclick="runTest(101)">Test 101 (max+1)</button>
+      <button onclick="runTest(50)">Test 50 (nominal)</button>
+      <button onclick="runTest('10.5')">Test 10.5 (decimal)</button>
+      <button onclick="runTest('abc')">Test abc (non-number)</button>
+      <button onclick="runTest('')">Test empty</button>
+    </div>
+
+    <div id="result" class="result" aria-live="polite"></div>
+
+    <script>
+      const min = 10,
+        max = 100;
+      const amountInput = document.getElementById("amount");
+      const msg = document.getElementById("msg");
+      const result = document.getElementById("result");
+
+      function showMessage(text, ok) {
+        msg.textContent = text;
+        msg.className = ok ? "small ok" : "small err";
+      }
+
+      function validateAmountRaw(raw) {
+        // Returns { ok: boolean, reason: string, parsed: number|null }
+        if (raw === null || raw === undefined || raw === "") {
+          return { ok: false, reason: "Empty input", parsed: null };
+        }
+
+        // trim and try parse
+        const s = String(raw).trim();
+        // disallow non-numeric characters (except leading + or - and decimal point)
+        if (!/^[+-]?\d+(\.\d+)?$/.test(s)) {
+          return { ok: false, reason: "Not a valid number", parsed: null };
+        }
+
+        const parsed = Number(s);
+        if (!Number.isFinite(parsed)) {
+          return { ok: false, reason: "Number not finite", parsed: null };
+        }
+
+        // If only integers allowed, uncomment the following:
+        // if (!Number.isInteger(parsed)) return { ok:false, reason:'Decimal values not allowed', parsed };
+
+        if (parsed < min)
+          return {
+            ok: false,
+            reason: `Value ${parsed} is less than minimum ${min}`,
+            parsed,
+          };
+        if (parsed > max)
+          return {
+            ok: false,
+            reason: `Value ${parsed} is greater than maximum ${max}`,
+            parsed,
+          };
+
+        return { ok: true, reason: "Value within allowed range", parsed };
+      }
+
+      function submitRecharge() {
+        const raw = amountInput.value;
+        const v = validateAmountRaw(raw);
+        if (!v.ok) {
+          showMessage("Validation failed: " + v.reason, false);
+          result.innerHTML = `<span class="err">✖ Recharge blocked — ${v.reason}</span>`;
+          return false; // prevent form submission
+        }
+        showMessage("Looks good — ready to process", true);
+        result.innerHTML = `<span class="ok">✔ Recharge accepted for amount ₹${v.parsed}</span>`;
+        // In a real app: do the network request here.
+        return false; // keep demo client-side
+      }
+
+      function runTest(value) {
+        // display what test is being run and the validation result
+        amountInput.value = value;
+        const v = validateAmountRaw(value);
+        const validDot = `<span class="valid-indicator" style="background:${
+          v.ok ? "#0b6623" : "#b00020"
+        }"></span>`;
+        const parsed = v.parsed === null ? "—" : v.parsed;
+        result.innerHTML =
+          `<div>${validDot}<strong>Input:</strong> ${String(
+            value
+          )} &nbsp;&nbsp; <strong>Parsed:</strong> ${parsed}</div>` +
+          `<div style="margin-top:8px;"><strong>Status:</strong> ${
+            v.ok
+              ? '<span class="ok">Valid</span>'
+              : '<span class="err">Invalid</span>'
+          }</div>` +
+          `<div class="small" style="margin-top:6px;"><strong>Reason:</strong> ${v.reason}</div>`;
+        // also update the small message
+        showMessage(v.ok ? "Pass (client-side)" : "Fail (client-side)", v.ok);
+      }
+
+      function clearInput() {
+        amountInput.value = "";
+        msg.textContent = "";
+        result.innerHTML = "";
+      }
+
+      // optional: live validation on blur/change
+      amountInput.addEventListener("blur", () => {
+        const v = validateAmountRaw(amountInput.value);
+        showMessage(v.ok ? "Value OK" : "Validation: " + v.reason, v.ok);
+      });
+    </script>
+  </body>
+</html>
